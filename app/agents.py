@@ -208,15 +208,32 @@ def _build_rag_index():
         return None, None
 
 
-_embedder, _rag_index = _build_rag_index()
+_embedder = None
+_rag_index = None
+_rag_initialized = False
+
+
+def _ensure_rag_loaded():
+    """Lazy-load the RAG index on first request. Falls back gracefully if unavailable."""
+    global _embedder, _rag_index, _rag_initialized
+    if _rag_initialized:
+        return
+    _rag_initialized = True
+    try:
+        _embedder, _rag_index = _build_rag_index()
+    except Exception as e:
+        print(f"Warning: RAG initialization deferred and failed: {e}. Falling back to keyword-only retrieval.")
+        _embedder = None
+        _rag_index = None
 
 
 def retrieve(query: str, k: int = 3) -> List[str]:
     """Retrieve top-k relevant FRA corpus chunks for a query.
 
     Falls back to returning the first k chunks when sentence-transformers
-    or faiss are unavailable (e.g. minimal deploy).
+    or faiss are unavailable (e.g. minimal deploy). Initializes RAG on first call.
     """
+    _ensure_rag_loaded()
     if _embedder is None or _rag_index is None:
         return FRA_CORPUS[:k]
     q_emb = _embedder.encode([query], convert_to_numpy=True)
