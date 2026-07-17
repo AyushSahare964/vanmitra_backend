@@ -194,8 +194,18 @@ FRA_CORPUS = [
 ]
 
 
-def _build_rag_index():
-    """Build the FAISS index from the FRA corpus. Falls back to keyword-only if unavailable."""
+# Lazy-loaded on first retrieve() call — keeps startup time near-instant.
+_embedder = None
+_rag_index = None
+_rag_loaded = False
+
+
+def _ensure_rag_loaded() -> None:
+    """Build the FAISS index on first use. Subsequent calls are no-ops."""
+    global _embedder, _rag_index, _rag_loaded
+    if _rag_loaded:
+        return
+    _rag_loaded = True  # Set before try so a failure doesn't retry every call
     try:
         from sentence_transformers import SentenceTransformer
         import faiss
@@ -203,20 +213,19 @@ def _build_rag_index():
         embeddings = embedder.encode(FRA_CORPUS, convert_to_numpy=True)
         index = faiss.IndexFlatL2(embeddings.shape[1])
         index.add(embeddings)
-        return embedder, index
+        _embedder, _rag_index = embedder, index
     except Exception:
-        return None, None
-
-
-_embedder, _rag_index = _build_rag_index()
+        _embedder, _rag_index = None, None
 
 
 def retrieve(query: str, k: int = 3) -> List[str]:
     """Retrieve top-k relevant FRA corpus chunks for a query.
 
+    Lazy-loads the FAISS index on first call.
     Falls back to returning the first k chunks when sentence-transformers
     or faiss are unavailable (e.g. minimal deploy).
     """
+    _ensure_rag_loaded()
     if _embedder is None or _rag_index is None:
         return FRA_CORPUS[:k]
     q_emb = _embedder.encode([query], convert_to_numpy=True)

@@ -17,6 +17,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # App
 COPY app/ ./app/
 
+# Firebase project URL — override at deploy time:
+#   railway variables set FIREBASE_URL=https://vanmitra-ai-default-rtdb.firebaseio.com
+# The RAG (sentence-transformers) model is lazy-loaded on first /api/v1/generate-draft
+# or /api/v1/generate-appeal request, so the container starts immediately.
+ENV FIREBASE_URL=https://vanmitra-ai-default-rtdb.firebaseio.com
 
 EXPOSE 8000
 
