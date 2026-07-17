@@ -49,6 +49,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+import os
+import firebase_admin
+from firebase_admin import db
+
+# Initialize Firebase Realtime Database
+FIREBASE_URL = os.getenv("FIREBASE_URL", "https://vanmitra-ai.firebaseio.com")
+try:
+    if not firebase_admin.get_app():
+        firebase_admin.initialize_app(options={
+            'databaseURL': FIREBASE_URL
+        })
+    _firebase_db = db.reference()
+except Exception as e:
+    print(f"Warning: Firebase initialization failed: {e}. App will run without database persistence.")
+    _firebase_db = None
+
 # Single OrchestratorAgent instance — initialized at startup, shared across all requests.
 # Holds the FAISS index in memory after first request.
 _orchestrator = OrchestratorAgent()
@@ -62,10 +78,12 @@ _notices: List[Dict] = []
 @app.get("/api/v1/health")
 def health_check():
     """Lightweight health check polled by Flutter before every AI call."""
+    db_status = "connected" if _firebase_db is not None else "unavailable"
     return {
         "status": "ok",
         "service": "VanMitra-AI Model A",
         "timestamp": datetime.utcnow().isoformat(),
+        "database": db_status,
         "agents": ["intake", "eligibility", "doc_verify", "scoring", "draft", "rejection", "appeal"],
     }
 
