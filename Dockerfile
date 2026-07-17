@@ -17,10 +17,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 # App
 COPY app/ ./app/
 
-# Copy evidence_weights.json from the Flutter asset bundle
-# (so agents.py reads it via the same path as in development)
-COPY ../assets/ai_config/ ./assets/ai_config/
-
 EXPOSE 8000
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
